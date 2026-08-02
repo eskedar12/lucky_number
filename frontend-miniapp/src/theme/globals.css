@@ -1,0 +1,90 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap');
+
+:root {
+  --bg: #0A0908;
+  --bg-elevated: #131109;
+  --surface: #17150E;
+  --surface-alt: #1E1B12;
+  --border: #2B2718;
+
+  --gold: #F0B429;
+  --gold-light: #FFD874;
+  --gold-dark: #9C6B08;
+  --gold-soft: rgba(240, 180, 41, 0.14);
+
+  --violet: #8B5CF6;
+  --violet-light: #B69CFB;
+  --violet-dark: #5B32C9;
+
+  --success: #3ECF6B;
+  --danger: #E85D5D;
+
+  --text: #F5F1E6;
+  --text-muted: #A69C87;
+  --text-faint: #6E6552;
+
+  --gradient-gold: linear-gradient(135deg, #FFD874 0%, #F0B429 55%, #B8860B 100%);
+  --gradient-violet: linear-gradient(135deg, #B69CFB 0%, #8B5CF6 60%, #5B32C9 100%);
+
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', monospace;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+button, input, select {
+  font-family: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+}
+
+.tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.gold-text {
+  background: var(--gradient-gold);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.app-shell {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100%;
+  background:
+    radial-gradient(circle at 15% 0%, rgba(240,180,41,0.08), transparent 45%),
+    var(--bg);
+  padding-bottom: calc(72px + var(--safe-bottom));
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
