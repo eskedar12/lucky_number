@@ -1,6 +1,6 @@
 const walletService = require('../services/wallet.service');
 const { depositSchema, withdrawSchema } = require('../validators/wallet.validator');
-const { ok, fail } = require('../utils/response');
+const { ok, fail, failValidation } = require('../utils/response');
 
 async function getBalance(req, res, next) {
   try {
@@ -24,7 +24,7 @@ async function getTransactions(req, res, next) {
 async function deposit(req, res, next) {
   try {
     const parsed = depositSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, parsed.error.errors[0].message, 422);
+    if (!parsed.success) return failValidation(res, parsed);
 
     // Section 2.6: actual payment provider integration is out of scope —
     // this creates a PENDING ledger entry for the provider webhook to confirm.
@@ -38,7 +38,7 @@ async function deposit(req, res, next) {
 async function withdraw(req, res, next) {
   try {
     const parsed = withdrawSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, parsed.error.errors[0].message, 422);
+    if (!parsed.success) return failValidation(res, parsed);
 
     const { tx } = await walletService.initiateWithdrawal(req.user.id, parsed.data.amount);
     return ok(res, { transactionId: tx.id, status: tx.status }, 201);

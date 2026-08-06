@@ -26,6 +26,7 @@ export default function GameRoom() {
   const game = useSelector((s) => s.game.active);
   const [showRules, setShowRules] = useState(false);
   const [error, setError] = useState('');
+  const [cancelledReason, setCancelledReason] = useState(null);
 
   useEffect(() => {
     dispatch(fetchGame(id));
@@ -42,6 +43,10 @@ export default function GameRoom() {
       dispatch(winnerSelected(p));
       navigate(`/games/${id}/result`);
     },
+    GAME_CANCELLED: (p) => {
+      dispatch(roomStatusChanged('CANCELLED'));
+      setCancelledReason(p?.reason || 'This room was cancelled.');
+    },
   });
 
   if (!game) {
@@ -53,8 +58,14 @@ export default function GameRoom() {
   }
 
   const isShuffling = game.status === 'SHUFFLING';
+  const isCancelled = game.status === 'CANCELLED';
   const yourNumbers = game.yourNumbers || [];
   const totalSpent = yourNumbers.length * Number(game.entryFee || 0);
+  // game.cards is already one entry PER NUMBER (aggregated server-side), so
+  // its length is the real number count (e.g. 60) — not the raw underlying
+  // card-unit count (e.g. 600, since each number has several cards behind it).
+  const totalNumbers = game.cards.length;
+  const availableNumbers = game.cards.filter((c) => c.status === 'AVAILABLE').length;
 
   const handleSelect = (number) => {
     setError('');
@@ -75,20 +86,33 @@ export default function GameRoom() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
-          <div style={{ color: isShuffling ? 'var(--violet-light)' : 'var(--text-muted)' }}>
-            ⏱️ {isShuffling ? `Drawing in ${formatTime(game.timeLeft)}` : `${formatTime(game.timeLeft)} remaining`}
+          <div style={{ color: isCancelled ? 'var(--danger)' : isShuffling ? 'var(--violet-light)' : 'var(--text-muted)' }}>
+            {isCancelled
+              ? '🚫 Room cancelled'
+              : `⏱️ ${isShuffling ? `Drawing in ${formatTime(game.timeLeft)}` : `${formatTime(game.timeLeft)} remaining`}`}
           </div>
           <div className="tabular" style={{ color: 'var(--gold-light)', fontWeight: 600 }}>
             💰 Prize Pool: {Number(game.prizePool).toLocaleString()} ETB
           </div>
           <div className="tabular" style={{ color: 'var(--text-muted)' }}>
-            🎴 Available: {game.availableCardCount}/{game.totalCardCount} cards
+            🎴 Available: {availableNumbers}/{totalNumbers} numbers
           </div>
         </div>
       </div>
 
       <div style={{ padding: '18px 20px' }}>
-        {isShuffling ? (
+        {isCancelled ? (
+          <div style={{
+            textAlign: 'center', padding: '30px 20px', background: 'var(--surface-alt)',
+            borderRadius: 'var(--radius-lg)', border: '1px solid var(--danger)',
+          }}>
+            <div style={{ fontSize: 32, marginBottom: 10 }}>🚫</div>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>This room was cancelled</div>
+            <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+              {cancelledReason || 'Your entry fees have been refunded to your wallet.'}
+            </div>
+          </div>
+        ) : isShuffling ? (
           <DrawWheel secondsLeft={game.timeLeft} />
         ) : (
           <>

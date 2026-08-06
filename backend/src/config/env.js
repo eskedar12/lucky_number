@@ -23,9 +23,21 @@ module.exports = {
   jwt: {
     secret: required('JWT_SECRET', 'dev-secret-change-me'),
     expiresIn: required('JWT_EXPIRES_IN', '15m'),
+    // Admin/support sessions are a desktop work session, not a mobile app
+    // session — 15m was causing staff to get logged out mid-task (e.g.
+    // filling out a form, hitting a validation error, fixing it, retrying).
+    adminExpiresIn: required('ADMIN_JWT_EXPIRES_IN', '8h'),
   },
 
+  // CORS needs to allow both the Mini App and the Admin Panel, which run on
+  // different ports/origins in development. CLIENT_URL stays as the primary
+  // value (used e.g. for links in emails/notifications later); CLIENT_URLS is
+  // an optional comma-separated list of every origin allowed to call the API.
   clientUrl: required('CLIENT_URL', 'http://localhost:5173'),
+  clientUrls: required('CLIENT_URLS', 'http://localhost:5173,http://localhost:5174')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
   apiBaseUrl: required('API_BASE_URL', 'http://localhost:5000/api'),
 
   telegramBotToken: required('TELEGRAM_BOT_TOKEN', ''),

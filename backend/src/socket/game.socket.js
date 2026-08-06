@@ -79,6 +79,10 @@ function emitPrizeDistributed(gameId, payload) {
   ioInstance?.to(`game:${gameId}`).emit('PRIZE_DISTRIBUTED', payload);
 }
 
+function emitGameCancelled(gameId, payload) {
+  ioInstance?.to(`game:${gameId}`).emit('GAME_CANCELLED', payload);
+}
+
 module.exports = {
   initSocket,
   emitGameCreated,
@@ -89,4 +93,5 @@ module.exports = {
   emitShuffleStarted,
   emitWinnerSelected,
   emitPrizeDistributed,
+  emitGameCancelled,
 };

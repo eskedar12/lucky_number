@@ -61,7 +61,14 @@ export const walletApi = {
 
 export const userApi = {
   getProfile: () => api.get('/users/me'),
+  updateProfile: (payload) => api.patch('/users/me', payload),
   getHistory: (page = 1) => api.get('/users/me/history', { params: { page } }),
+  listAnnouncements: () => api.get('/announcements'),
+};
+
+export const notificationApi = {
+  list: (page = 1) => api.get('/users/me/notifications', { params: { page } }),
+  markRead: (id) => api.put(`/users/me/notifications/${id}/read`),
 };
 
 export default api;

@@ -32,6 +32,10 @@ const User = sequelize.define('User', {
     type: DataTypes.ENUM('ACTIVE', 'SUSPENDED'),
     defaultValue: 'ACTIVE',
   },
+  verification_status: {
+    type: DataTypes.ENUM('UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED'),
+    defaultValue: 'UNVERIFIED',
+  },
   referral_code: {
     type: DataTypes.STRING(16),
     unique: true,

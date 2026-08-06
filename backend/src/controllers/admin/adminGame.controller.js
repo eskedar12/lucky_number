@@ -1,13 +1,54 @@
 const gameService = require('../../services/game.service');
 const { createGameSchema } = require('../../validators/game.validator');
-const { ok, fail } = require('../../utils/response');
-const { AuditLog, Game } = require('../../models');
-const { emitGameCreated } = require('../../socket/game.socket');
+const { ok, fail, failValidation } = require('../../utils/response');
+const { AuditLog, Game, GameSelection } = require('../../models');
+const { emitGameCreated, emitGameCancelled } = require('../../socket/game.socket');
+
+/**
+ * Admin room listing (Section 4.2 / FR-GAME-01..08). The player-facing
+ * GET /api/games only returns WAITING/RUNNING/SHUFFLING rooms, which isn't
+ * enough for the admin panel — staff need to see COMPLETED and CANCELLED
+ * rooms too, with pagination and an optional status filter.
+ */
+async function listGames(req, res, next) {
+  try {
+    const { status, page = 1, pageSize = 20 } = req.query;
+
+    const where = {};
+    if (status) where.status = status;
+
+    const { rows, count } = await Game.findAndCountAll({
+      where,
+      order: [['created_at', 'DESC']],
+      limit: Number(pageSize),
+      offset: (Number(page) - 1) * Number(pageSize),
+    });
+
+    const items = await Promise.all(rows.map(async (g) => {
+      const playerCount = await GameSelection.count({
+        where: { game_id: g.id },
+        distinct: true,
+        col: 'user_id',
+      });
+      const entriesCount = await GameSelection.count({ where: { game_id: g.id } });
+      return {
+        ...g.toJSON(),
+        playerCount,
+        entriesCount,
+        prizePool: entriesCount * Number(g.entry_fee),
+      };
+    }));
+
+    return ok(res, { items, total: count });
+  } catch (err) {
+    next(err);
+  }
+}
 
 async function createGame(req, res, next) {
   try {
     const parsed = createGameSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, parsed.error.errors[0].message, 422);
+    if (!parsed.success) return failValidation(res, parsed);
 
     const game = await gameService.createGame(parsed.data);
 
@@ -61,10 +102,11 @@ async function cancelGame(req, res, next) {
       target_id: game.id,
     });
 
+    emitGameCancelled(game.id, { reason: 'Cancelled by admin — entry fees refunded' });
     return ok(res, game);
   } catch (err) {
     next(err);
   }
 }
 
-module.exports = { createGame, updateGame, cancelGame };
+module.exports = { listGames, createGame, updateGame, cancelGame };

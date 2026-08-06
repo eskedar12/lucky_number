@@ -7,21 +7,39 @@ import Button from '../components/common/Button';
 import Countdown from '../components/common/Countdown';
 import { fetchGames } from '../store/slices/gameSlice';
 import { fetchBalance } from '../store/slices/walletSlice';
-import { gameApi } from '../services/api';
-
+import { gameApi, userApi } from '../services/api';
 
 export default function Home() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const games = useSelector((s) => s.game.list);
   const [creating, setCreating] = useState(false);
+  const [announcements, setAnnouncements] = useState([]);
 
   useEffect(() => {
     dispatch(fetchGames());
     dispatch(fetchBalance());
+    async function loadAnnouncements() {
+      try {
+        const { data } = await userApi.listAnnouncements();
+        setAnnouncements(data);
+      } catch (err) {
+        // ignore announcements failures silently
+      }
+    }
+    loadAnnouncements();
+
+    // The list page has no per-room socket subscription (that only exists
+    // once you're inside a room), so without this a game the admin just
+    // created or cancelled wouldn't show up here until a manual refresh.
+    const interval = setInterval(() => dispatch(fetchGames()), 5000);
+    return () => clearInterval(interval);
   }, [dispatch]);
 
   const handleCreateOrJoin = async () => {
+    // Room creation is an Administrator-only action per the SRS (FR-GAME-01) —
+    // there's no finished admin panel yet, so in development this spins up a
+    // quick test room instead of just re-navigating to this same page.
     if (import.meta.env.DEV) {
       setCreating(true);
       try {
@@ -41,17 +59,38 @@ export default function Home() {
     <div>
       <Header title={<span className="gold-text" style={{ fontFamily: 'var(--font-display)' }}>Lucky Number Shuffle</span>} />
 
-      <div style={{ padding: '4px 20px 20px', textAlign: 'center' }}>
+      <div style={{ padding: '4px 20px 12px', textAlign: 'center' }}>
         <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
           Pick your number. Win the rewards.
         </div>
       </div>
 
+      {announcements.length > 0 && (
+        <div style={{ padding: '0 20px 16px' }}>
+          {announcements.map((announcement) => (
+            <Card key={announcement.id} style={{ marginBottom: 12, borderLeft: '4px solid #D4AF37' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>{announcement.title}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 4 }}>
+                    {announcement.body}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right', minWidth: 118 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>Active now</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{announcement.type}</div>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
       <div style={{ padding: '0 20px' }}>
         <div style={{
           display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12,
         }}>
-          <span style={{ fontSize: 14, fontWeight: 60, color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-muted)' }}>
             Active Games
           </span>
           <button onClick={() => navigate('/games')} style={{ fontSize: 13, color: 'var(--gold-light)' }}>

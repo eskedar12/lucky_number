@@ -24,7 +24,6 @@ module.exports = {
       created_at: { type: Sequelize.DATE, allowNull: false, defaultValue: Sequelize.NOW },
       updated_at: { type: Sequelize.DATE, allowNull: false, defaultValue: Sequelize.NOW },
     });
-    await queryInterface.addIndex('wallet_transactions', ['user_id']);
     await queryInterface.addIndex('wallet_transactions', ['user_id', 'created_at']);
   },
   down: async (queryInterface) => {

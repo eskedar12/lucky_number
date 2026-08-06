@@ -25,12 +25,12 @@ export default function Wallet() {
           balance={balance}
           onDeposit={() => navigate('/wallet/deposit')}
           onWithdraw={() => navigate('/wallet/withdraw')}
-          onHistory={() => navigate('/history')}
+          onHistory={() => navigate('/wallet/transactions')}
         />
 
         <div style={{ display: 'flex', justifyContent: 'space-between', margin: '20px 0 6px' }}>
           <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>Recent Transactions</span>
-          <button onClick={() => navigate('/history')} style={{ fontSize: 13, color: 'var(--gold-light)' }}>
+          <button onClick={() => navigate('/wallet/transactions')} style={{ fontSize: 13, color: 'var(--gold-light)' }}>
             View All
           </button>
         </div>

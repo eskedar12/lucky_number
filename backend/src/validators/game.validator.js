@@ -8,6 +8,10 @@ const createGameSchema = z.object({
   entryFee: z.number().positive(),
   systemFeePercent: z.number().min(0).max(100),
   countdownSeconds: z.number().int().min(10).max(86400),
+  startTime: z.string().optional().refine((value) => !value || !Number.isNaN(Date.parse(value)), {
+    message: 'startTime must be a valid date/time',
+    path: ['startTime'],
+  }),
   minParticipation: z.number().int().min(1).optional(),
 }).refine((d) => d.numberRangeMax > d.numberRangeMin, {
   message: 'numberRangeMax must be greater than numberRangeMin',

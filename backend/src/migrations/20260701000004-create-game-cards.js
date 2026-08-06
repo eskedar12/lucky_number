@@ -15,7 +15,6 @@ module.exports = {
       created_at: { type: Sequelize.DATE, allowNull: false, defaultValue: Sequelize.NOW },
       updated_at: { type: Sequelize.DATE, allowNull: false, defaultValue: Sequelize.NOW },
     });
-    await queryInterface.addIndex('game_cards', ['game_id']);
     await queryInterface.addIndex('game_cards', ['game_id', 'status']);
   },
   down: async (queryInterface) => {

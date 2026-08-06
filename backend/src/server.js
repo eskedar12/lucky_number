@@ -16,7 +16,14 @@ require('./models'); // ensures all associations are registered before sync/use
 const app = express();
 
 app.use(helmet());
-app.use(cors({ origin: env.clientUrl, credentials: true }));
+app.use(cors({
+  origin: (origin, callback) => {
+    // No origin (e.g. curl, server-to-server, same-origin) — allow.
+    if (!origin || env.clientUrls.includes(origin)) return callback(null, true);
+    return callback(new Error(`CORS: origin ${origin} is not allowed`));
+  },
+  credentials: true,
+}));
 app.use(express.json());
 
 app.get('/health', (req, res) => res.json({ status: 'ok', env: env.nodeEnv }));
@@ -35,8 +42,8 @@ async function start() {
   // In production, prefer running migrations explicitly via
   // `npx sequelize-cli db:migrate` instead of sync(). This is a dev convenience only.
   if (env.nodeEnv === 'development') {
-    await sequelize.sync();
-    logger.info('models synced (development mode)');
+    await sequelize.sync({ alter: true });
+    logger.info('models synced (development mode, alter:true)');
   }
 
   startGameEngine();

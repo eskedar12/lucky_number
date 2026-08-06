@@ -1,5 +1,6 @@
-const { GameSelection, Game } = require('../models');
-const { ok } = require('../utils/response');
+const { GameSelection, Game, User } = require('../models');
+const { ok, fail } = require('../utils/response');
+const notificationService = require('../services/notification.service');
 
 async function getProfile(req, res, next) {
   try {
@@ -19,6 +20,8 @@ async function getProfile(req, res, next) {
       username: user.username,
       photoUrl: user.photo_url,
       language: user.language,
+      referralCode: user.referral_code,
+      verificationStatus: user.verification_status,
       gamesPlayed,
       winRate,
       totalWon: totalWonRow || 0,
@@ -58,4 +61,42 @@ async function getHistory(req, res, next) {
   }
 }
 
-module.exports = { getProfile, getHistory };
+const ALLOWED_LANGUAGES = ['en', 'am', 'om']; // English, Amharic, Afaan Oromo — Section 2.2/7.7
+
+async function updateProfile(req, res, next) {
+  try {
+    const { language } = req.body;
+    if (language !== undefined) {
+      if (!ALLOWED_LANGUAGES.includes(language)) {
+        return fail(res, `language must be one of: ${ALLOWED_LANGUAGES.join(', ')}`, 422);
+      }
+      req.user.language = language;
+      await req.user.save();
+    }
+    return ok(res, { language: req.user.language });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getNotifications(req, res, next) {
+  try {
+    const page = Number(req.query.page) || 1;
+    const data = await notificationService.getNotifications(req.user.id, page);
+    return ok(res, data);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function markNotificationRead(req, res, next) {
+  try {
+    const notif = await notificationService.markRead(req.params.notificationId, req.user.id);
+    if (!notif) return fail(res, 'Notification not found', 404);
+    return ok(res, notif);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { getProfile, getHistory, updateProfile, getNotifications, markNotificationRead };

@@ -1,11 +1,11 @@
 const authService = require('../services/auth.service');
 const { telegramAuthSchema } = require('../validators/auth.validator');
-const { ok, fail } = require('../utils/response');
+const { ok, fail, failValidation } = require('../utils/response');
 
 async function telegramLogin(req, res, next) {
   try {
     const parsed = telegramAuthSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, parsed.error.errors[0].message, 422);
+    if (!parsed.success) return failValidation(res, parsed);
 
     const { token, user } = await authService.loginWithTelegram(parsed.data.initData);
 

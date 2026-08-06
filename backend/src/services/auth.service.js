@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const env = require('../config/env');
 const { User, Wallet } = require('../models');
+const referralService = require('./referral.service');
 const { verifyTelegramInitData } = require('../utils/telegramVerify');
 
 function issueToken(user) {
@@ -12,7 +13,7 @@ function issueToken(user) {
 
 function issueAdminToken(admin) {
   return jwt.sign({ sub: admin.id, type: 'admin', role: admin.role }, env.jwt.secret, {
-    expiresIn: env.jwt.expiresIn,
+    expiresIn: env.jwt.adminExpiresIn,
   });
 }
 
@@ -21,7 +22,7 @@ function issueAdminToken(admin) {
  * user + wallet on first login, and issue a session token.
  */
 async function loginWithTelegram(initData) {
-  const { valid, user: tgUser } = verifyTelegramInitData(initData);
+  const { valid, user: tgUser, data } = verifyTelegramInitData(initData);
 
   if (!valid || !tgUser?.id) {
     const err = new Error('Invalid or expired Telegram authentication data');
@@ -30,8 +31,17 @@ async function loginWithTelegram(initData) {
   }
 
   let user = await User.findOne({ where: { telegram_id: tgUser.id } });
+  const referralCode = data?.get('start_param') || null;
+  let referredBy = null;
 
   if (!user) {
+    if (referralCode) {
+      const referrer = await User.findOne({ where: { referral_code: referralCode } });
+      if (referrer) {
+        referredBy = referrer.id;
+      }
+    }
+
     user = await User.create({
       telegram_id: tgUser.id,
       username: tgUser.username || null,
@@ -39,8 +49,13 @@ async function loginWithTelegram(initData) {
       photo_url: tgUser.photo_url || null,
       language: tgUser.language_code || 'en',
       referral_code: crypto.randomBytes(4).toString('hex'),
+      referred_by: referredBy,
     });
     await Wallet.create({ user_id: user.id, balance: 0 });
+
+    if (referredBy) {
+      await referralService.recordReferral(referredBy, user.id);
+    }
   }
 
   if (user.status === 'SUSPENDED') {
@@ -65,21 +80,47 @@ async function refreshSession(user) {
  */
 async function devLogin() {
   const DEV_TELEGRAM_ID = 999999999;
-  let user = await User.findOne({ where: { telegram_id: DEV_TELEGRAM_ID } });
+  // Try the normal DB-backed dev user creation flow. If the database is
+  // unavailable (e.g. during quick local setup), fall back to issuing a
+  // development token that embeds a minimal user object so the frontend can
+  // authenticate and exercise UI flows without a live DB.
+  try {
+    let user = await User.findOne({ where: { telegram_id: DEV_TELEGRAM_ID } });
 
-  if (!user) {
-    user = await User.create({
+    if (!user) {
+      user = await User.create({
+        telegram_id: DEV_TELEGRAM_ID,
+        username: 'dev_tester',
+        first_name: 'Dev Tester',
+        language: 'en',
+        referral_code: crypto.randomBytes(4).toString('hex'),
+      });
+      await Wallet.create({ user_id: user.id, balance: 1000 }); // starter balance for local testing
+    }
+
+    const token = issueToken(user);
+    return { token, user };
+  } catch (err) {
+    // DB failed — produce an ephemeral dev user and sign a token that embeds
+    // the user data. This token will be accepted by the auth middleware in
+    // development only (see auth.middleware.js). Avoid writing to the DB.
+    const devUser = {
+      id: 'dev-temp',
       telegram_id: DEV_TELEGRAM_ID,
       username: 'dev_tester',
       first_name: 'Dev Tester',
       language: 'en',
-      referral_code: crypto.randomBytes(4).toString('hex'),
-    });
-    await Wallet.create({ user_id: user.id, balance: 1000 }); // starter balance for local testing
-  }
+      photo_url: null,
+      status: 'ACTIVE',
+      referral_code: 'dev',
+    };
 
-  const token = issueToken(user);
-  return { token, user };
+    const devToken = jwt.sign({ type: 'dev', user: devUser }, env.jwt.secret, {
+      expiresIn: env.jwt.expiresIn,
+    });
+
+    return { token: devToken, user: devUser };
+  }
 }
 
 module.exports = { loginWithTelegram, refreshSession, issueToken, issueAdminToken, devLogin };

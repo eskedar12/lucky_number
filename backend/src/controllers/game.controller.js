@@ -1,7 +1,7 @@
 const { GameSelection } = require('../models');
 const gameService = require('../services/game.service');
 const { selectCardSchema } = require('../validators/game.validator');
-const { ok, fail } = require('../utils/response');
+const { ok, fail, failValidation } = require('../utils/response');
 const { emitCardSelected, emitPlayerJoined, emitGameCreated } = require('../socket/game.socket');
 const env = require('../config/env');
 
@@ -26,7 +26,7 @@ async function getGame(req, res, next) {
 async function selectCard(req, res, next) {
   try {
     const parsed = selectCardSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, parsed.error.errors[0].message, 422);
+    if (!parsed.success) return failValidation(res, parsed);
 
     const result = await gameService.selectCard(req.params.id, req.user.id, parsed.data.number);
 

@@ -5,7 +5,7 @@ const { initSocket } = require('./game.socket');
 function attachSocket(httpServer) {
   const io = new Server(httpServer, {
     cors: {
-      origin: env.clientUrl,
+      origin: env.clientUrls,
       methods: ['GET', 'POST'],
     },
   });

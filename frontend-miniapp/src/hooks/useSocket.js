@@ -19,6 +19,7 @@ export function useSocket(gameId, handlers = {}) {
       'SHUFFLE_STARTED',
       'WINNER_SELECTED',
       'PRIZE_DISTRIBUTED',
+      'GAME_CANCELLED',
     ];
 
     const bound = {};

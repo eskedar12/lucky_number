@@ -11,6 +11,16 @@ async function authMiddleware(req, res, next) {
 
   try {
     const payload = jwt.verify(token, env.jwt.secret);
+    // Development fallback: accept tokens that embed a user object when DB is
+    // unreachable. These tokens are only accepted in non-production to avoid
+    // weakening security.
+    if (payload && payload.type === 'dev' && env.nodeEnv !== 'production' && payload.user) {
+      const devUser = payload.user;
+      if (devUser.status === 'SUSPENDED') return fail(res, 'Account suspended', 403);
+      req.user = devUser;
+      return next();
+    }
+
     const user = await User.findByPk(payload.sub);
 
     if (!user) return fail(res, 'User not found', 401);

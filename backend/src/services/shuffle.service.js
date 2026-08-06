@@ -99,7 +99,7 @@ async function executeDraw(gameId) {
     game.client_seed = clientSeed;
     await game.save({ transaction: t });
 
-    return { game, winnerNumber, winners, perWinnerShare };
+    return { game, winnerNumber, winners, perWinnerShare, selections };
   });
 }
 

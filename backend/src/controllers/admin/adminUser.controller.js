@@ -56,4 +56,31 @@ async function updateUserStatus(req, res, next) {
   }
 }
 
-module.exports = { listUsers, updateUserStatus };
+async function updateUserVerification(req, res, next) {
+  try {
+    const { verificationStatus } = req.body;
+    if (!['UNVERIFIED', 'PENDING', 'VERIFIED', 'REJECTED'].includes(verificationStatus)) {
+      return fail(res, 'verificationStatus must be one of UNVERIFIED, PENDING, VERIFIED, REJECTED', 422);
+    }
+
+    const user = await User.findByPk(req.params.id);
+    if (!user) return fail(res, 'User not found', 404);
+
+    user.verification_status = verificationStatus;
+    await user.save();
+
+    await AuditLog.create({
+      actor_id: req.admin.id,
+      action: 'UPDATE_USER_VERIFICATION',
+      target_type: 'User',
+      target_id: user.id,
+      metadata: { verificationStatus },
+    });
+
+    return ok(res, user);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { listUsers, updateUserStatus, updateUserVerification };

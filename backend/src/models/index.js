@@ -8,6 +8,7 @@ const Wallet = require('./wallet.model');
 const WalletTransaction = require('./walletTransaction.model');
 const Referral = require('./referral.model');
 const Notification = require('./notification.model');
+const Announcement = require('./announcement.model');
 const AdminUser = require('./adminUser.model');
 const AuditLog = require('./auditLog.model');
 
@@ -50,6 +51,7 @@ AuditLog.belongsTo(AdminUser, { foreignKey: 'actor_id' });
 module.exports = {
   sequelize,
   User,
+  Announcement,
   Game,
   GameCard,
   GameSelection,

@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { sequelize, Game, GameCard, GameSelection, Wallet, WalletTransaction } = require('../models');
+const referralService = require('./referral.service');
 const { generateCards, generateServerSeed } = require('./shuffle.service');
 
 function toRoomCode(game) {
@@ -17,13 +18,16 @@ async function createGame(config) {
     const { serverSeed, serverSeedHash } = generateServerSeed();
     const totalCards = (config.numberRangeMax - config.numberRangeMin + 1) * config.cardsPerNumber;
 
-    const startTime = new Date();
+    const now = new Date();
+    const startTime = config.startTime ? new Date(config.startTime) : now;
     const endTime = new Date(startTime.getTime() + config.countdownSeconds * 1000);
+
+    const status = startTime > now ? 'WAITING' : 'RUNNING';
 
     const game = await Game.create({
       room_code: crypto.randomBytes(4).toString('hex').toUpperCase(),
       name: config.name,
-      status: 'WAITING',
+      status,
       number_range_min: config.numberRangeMin,
       number_range_max: config.numberRangeMax,
       cards_per_number: config.cardsPerNumber,
@@ -39,8 +43,10 @@ async function createGame(config) {
 
     await generateCards(game, t);
 
-    game.status = 'RUNNING';
-    await game.save({ transaction: t });
+    if (status === 'RUNNING') {
+      game.status = 'RUNNING';
+      await game.save({ transaction: t });
+    }
 
     return game;
   });
@@ -55,7 +61,10 @@ async function listActiveGames() {
   return Promise.all(games.map(async (g) => {
     const playerCount = await GameSelection.count({ where: { game_id: g.id } });
     const prizePool = playerCount * Number(g.entry_fee);
-    const timeLeft = Math.max(0, Math.floor((new Date(g.end_time) - Date.now()) / 1000));
+    const now = Date.now();
+    const timeLeft = g.status === 'WAITING'
+      ? Math.max(0, Math.floor((new Date(g.start_time) - now) / 1000))
+      : Math.max(0, Math.floor((new Date(g.end_time) - now) / 1000));
     return {
       id: g.id,
       roomCode: g.room_code,
@@ -78,7 +87,10 @@ async function getGameDetail(gameId, userId) {
 
   const playerCount = await GameSelection.count({ where: { game_id: gameId } });
   const prizePool = playerCount * Number(game.entry_fee);
-  const timeLeft = Math.max(0, Math.floor((new Date(game.end_time) - Date.now()) / 1000));
+  const now = Date.now();
+  const timeLeft = game.status === 'WAITING'
+    ? Math.max(0, Math.floor((new Date(game.start_time) - now) / 1000))
+    : Math.max(0, Math.floor((new Date(game.end_time) - now) / 1000));
 
   const yourSelections = userId
     ? await GameSelection.findAll({ where: { game_id: gameId, user_id: userId }, order: [['created_at', 'ASC']] })
@@ -200,6 +212,12 @@ async function selectCard(gameId, userId, number) {
   });
 }
 
+async function selectCardWithReferral(gameId, userId, number) {
+  const result = await selectCard(gameId, userId, number);
+  await referralService.creditReferralBonus(userId);
+  return result;
+}
+
 /**
  * Called by the room scheduler when countdown hits 0 (FR-GAME-05).
  */
@@ -281,7 +299,7 @@ module.exports = {
   createGame,
   listActiveGames,
   getGameDetail,
-  selectCard,
+  selectCard: selectCardWithReferral,
   lockSelections,
   cancelGame,
   getResult,
